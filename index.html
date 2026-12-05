@@ -1715,6 +1715,16 @@ body.file-closed .nav,body.file-closed .page{opacity:.45;pointer-events:none}
     <div class="site-dialog-actions"><button type="button" class="site-button quiet" onclick="fecharJanela('extrato-editor')">Cancelar</button><button type="submit" class="site-button primary">Salvar alteração</button></div>
   </form>
 </div></div>
+<div id="card-occurrence-editor" class="site-dialog" role="dialog" aria-modal="true" aria-labelledby="card-occurrence-title" hidden><div class="site-dialog-panel">
+  <div class="site-dialog-heading"><span class="site-dialog-icon" aria-hidden="true">✎</span><h2 id="card-occurrence-title">Editar só esta cobrança</h2></div>
+  <p id="card-occurrence-name" class="site-dialog-copy"></p>
+  <p class="site-dialog-copy">Ajusta somente este lançamento. O cadastro da assinatura e as demais cobranças não mudam.</p>
+  <form onsubmit="event.preventDefault();salvarCobrancaRecorrenteCartao()">
+    <label class="site-field">Data da cobrança<input type="date" id="card-occurrence-date" required></label>
+    <label class="site-field">Valor (R$)<input type="number" id="card-occurrence-value" min="0.01" step="0.01" inputmode="decimal" required></label>
+    <div class="site-dialog-actions"><button type="button" class="site-button quiet" onclick="fecharJanela('card-occurrence-editor')">Cancelar</button><button type="submit" class="site-button primary">Salvar alteração</button></div>
+  </form>
+</div></div>
 <div id="installment-cancel-editor" class="site-dialog" role="dialog" aria-modal="true" aria-labelledby="installment-cancel-title" hidden><div class="site-dialog-panel">
 <h2 id="installment-cancel-title">Cancelar parcelamento</h2>
 <p class="site-dialog-copy">As parcelas desta fatura em diante serão compensadas por créditos. A compra e os pagamentos anteriores permanecem no histórico.</p>
@@ -1901,7 +1911,7 @@ document.addEventListener('click',async event=>{
   exclusaoConfirmadaPorBotao.add(btn);
   btn.click();
 },true);
-document.addEventListener('keydown',event=>{if(event.key!=='Escape'||!document.getElementById('app-confirm-overlay').hidden)return;for(const id of ['extrato-editor','card-editor','card-fee-delete','card-payment-editor','card-paid-editor'])if(!document.getElementById(id).hidden){fecharJanela(id);break;}});
+document.addEventListener('keydown',event=>{if(event.key!=='Escape'||!document.getElementById('app-confirm-overlay').hidden)return;for(const id of ['extrato-editor','card-editor','card-fee-delete','card-payment-editor','card-paid-editor','card-occurrence-editor'])if(!document.getElementById(id).hidden){fecharJanela(id);break;}});
 function fmt(v){return'R$ '+Number(v).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});}
 function today(){const d=new Date();return isoDate(d.getFullYear(),d.getMonth(),d.getDate());}
 function todayText(){return new Date().toLocaleDateString('pt-BR',{weekday:'short',day:'2-digit',month:'2-digit',year:'numeric'}).replace('.', '');}
@@ -4153,9 +4163,9 @@ function renderCartao(){
           actions=`<button class="del" type="button" onclick="editarCartaoCadastrado(${Number(r.cardId)})" aria-label="Editar mensalidade">✎</button><button class="del" type="button" data-feeaction="1" onclick="abrirExclusaoMensalidadeCartao(${Number(r.cardId)},'${faturaKey}')" aria-label="Remover mensalidade" title="Escolher como excluir esta mensalidade."><i class="ti ti-x" aria-hidden="true"></i></button>`;
         }else if(r.recorrenciaId){
           const existente=Array.isArray(S.recorrentes)&&S.recorrentes.some(x=>String(x.id)===String(r.recorrenciaId)&&!x.excluida);
-          const editar=existente?(r.previsto?`editRecurringCardForecast(${Number(r.recorrenciaId)})`:`editCartao(${Number(r.id)})`):'';
+          const editar=r.previsto?(existente?`editRecurringCardForecast(${Number(r.recorrenciaId)})`:''):`editCartao(${Number(r.id)})`;
           const excluir=r.previsto?`excluirPrevisaoRecorrenteCartao(${Number(r.recorrenciaId)},'${r.recorrenciaData}')`:`delCC(${Number(r.id)})`;
-          actions=`${editar?`<button class="del" type="button" onclick="${editar}" aria-label="Editar recorrência">✎</button>`:''}<button class="del" type="button" onclick="${excluir}" aria-label="Excluir cobrança recorrente desta fatura" title="Excluir só esta cobrança, sem afetar as demais."><i class="ti ti-x" aria-hidden="true"></i></button>`;
+          actions=`${editar?`<button class="del" type="button" onclick="${editar}" aria-label="${r.previsto?'Editar cadastro da recorrência':'Editar só esta cobrança'}">✎</button>`:''}<button class="del" type="button" onclick="${excluir}" aria-label="Excluir cobrança recorrente desta fatura" title="Excluir só esta cobrança, sem afetar as demais."><i class="ti ti-x" aria-hidden="true"></i></button>`;
         }else if(parcelado){
           actions=`<button class="del" type="button" onclick="editCartao(${r.id})" aria-label="Editar compra parcelada" title="Edita a compra parcelada original.">✎</button>`;
         }else{
@@ -6146,7 +6156,7 @@ setSaveStatus('Abra um arquivo JSON para começar.');
 setInterval(()=>{if(autoSaveEnabled&&hasUnsavedChanges)void autoSaveDataFile();},AUTO_SAVE_DELAY);
 setInterval(updateResumo,5*60*1000);
 </script>
-<script src="js/recorrentes.js?v=20261013-rec-mensalidades2"></script>
+<script src="js/recorrentes.js?v=20261205-edicao-cobranca"></script>
 <div id="inflacao-overlay" class="inflacao-overlay" hidden onclick="fecharInflacaoModal(event)">
   <section class="inflacao-modal" role="dialog" aria-modal="true" aria-label="Cadastro mensal da inflação">
     <div class="inflacao-title"><div><h2>Inflação (IPCA)</h2><p>Informe a taxa mensal. Mês vazio não entra no cálculo.</p></div><button class="inflacao-close" type="button" onclick="fecharInflacaoModal(event)" aria-label="Fechar">×</button></div>

@@ -614,8 +614,47 @@ window.excluirPrevisaoRecorrenteCartao=async function(id,data){
  appAlert('Cobrança recorrente removida somente desta fatura.');
 };
 
+function abrirCobrancaRecorrenteCartao(row){
+ const dialog=$('card-occurrence-editor');
+ dialog.dataset.purchaseId=String(row.id);
+ $('card-occurrence-name').textContent=row.desc||'Cobrança recorrente';
+ $('card-occurrence-date').value=row.data;
+ $('card-occurrence-date').max=today();
+ $('card-occurrence-value').value=Number(row.val).toFixed(2);
+ abrirJanela(dialog.id);
+}
+window.salvarCobrancaRecorrenteCartao=function(){
+ const dialog=$('card-occurrence-editor');
+ if(dialog.hidden)return;
+ const idx=S.cartao.findIndex(x=>String(x.id)===dialog.dataset.purchaseId&&x.recorrenciaId);
+ if(idx<0){fecharJanela(dialog.id);return;}
+ const row=S.cartao[idx],data=$('card-occurrence-date').value,val=$('card-occurrence-value').valueAsNumber;
+ if(!dataISOValida(data)||data>today()||!valorMonetarioValido(val)||val<=0){
+  appAlert('Informe uma data até hoje e um valor positivo com até duas casas decimais.');return;
+ }
+ const meses=[...new Set(S.extrato.filter(x=>x.tipo==='saida'&&String(x.cardId)===String(row.cardId)&&x.faturaMes).map(x=>x.faturaMes))];
+ const antes=meses.map(mes=>{
+  const pago=pagoNaFaturaFinanceira(row.cardId,mes);
+  return {mes,pago,excesso:Math.max(0,pago-totalDaFaturaFinanceira(row.cardId,mes))};
+ });
+ // A data de referência da recorrência não muda: evita recriar a cobrança original.
+ const atualizada={...row,data,val:Math.round(val*100)/100};
+ S.cartao[idx]=atualizada;
+ let aceita=false;
+ try{
+  const conflito=antes.find(x=>Math.max(0,x.pago-totalDaFaturaFinanceira(row.cardId,x.mes))>x.excesso);
+  if(conflito){appAlert('A alteração deixaria a fatura '+conflito.mes+' abaixo do valor já pago. Confira o pagamento antes de salvar.');return;}
+  aceita=true;
+ }finally{if(!aceita)S.cartao[idx]=row;}
+ fecharJanela(dialog.id);saveData();renderCartao();renderExtrato();updateResumo();
+ appAlert('Cobrança corrigida. A assinatura e as outras cobranças foram preservadas.');
+};
 const oldEditPurchase=editCartao;
-editCartao=function(id){const row=S.cartao.find(x=>String(x.id)===String(id));if(row&&row.recorrenciaId){showPage('cartao',document.querySelectorAll('.nav button')[2]);openRecEditor(row.recorrenciaId);return;}oldEditPurchase(id);};
+editCartao=function(id){
+ const row=S.cartao.find(x=>String(x.id)===String(id));
+ if(row&&row.recorrenciaId){abrirCobrancaRecorrenteCartao(row);return;}
+ oldEditPurchase(id);
+};
 const oldDelCC=delCC;
 delCC=function(id){const row=S.cartao.find(x=>String(x.id)===String(id));oldDelCC(id);if(row&&!S.cartao.some(x=>String(x.id)===String(id))){ignoreRecurring(row);saveData();renderRecurring();}};
 const oldDelExt=delExt;
