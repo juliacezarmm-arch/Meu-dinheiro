@@ -98,6 +98,28 @@ try{
  if(!lapisHistorico)throw Error('Lápis sumiu ao excluir a assinatura');
  lapisHistorico.click();
  if(el('card-occurrence-editor').hidden||el('card-occurrence-value').value!=='103.89')throw Error('Histórico sem edição');
+ const originalParcelas=getParcelasCartao;
+ const rows=[
+  {cardId:card.id,data:'2026-12-17',dataCompra:'2026-11-29',val:1006.27},
+  {cardId:card.id,data:'2026-12-17',dataCompra:'2026-12-01',val:-12},
+  {cardId:card.id,data:'2026-12-17',val:19.90,previsto:true},
+  {cardId:card.id,data:'2027-01-17',val:747.52,previsto:true},
+  {cardId:8877,data:'2026-12-10',val:35},
+ ];
+ getParcelasCartao=()=>rows;
+ S.cartoes.push({id:8877,bank:'Banco teste 2',nome:'Cartão 2',dueDay:10,closeDay:3});
+ const originalHoje=today; today=()=>'2026-12-05';
+ cartaoMes=new Date(2026,11,1,12);
+ const nomes=['cc-mes','cc-lancado','cc-previsto','cc-prox'];
+ const verifica=valores=>nomes.forEach((id,i)=>{if(el(id).textContent!==fmt(valores[i]))throw Error('Resumo do cartão incorreto em '+id+': '+el(id).textContent);});
+ setCartaoFiltro(card.id);
+ verifica([1014.17,994.27,19.90,747.52]);
+ if(!document.querySelector('.cc-invoice-cards')||document.querySelectorAll('.cc-invoice-cards .card').length!==4)throw Error('Resumo não possui quatro caixinhas');
+ setCartaoFiltro('todos');
+ verifica([1049.17,1029.27,19.90,747.52]);
+ const casos=separarValoresFatura([{data:'2026-12-17',dataCompra:'2026-12-08',val:10},{data:'2026-12-03',mensalidadeCartao:true,val:25},{data:'2026-12-17',mensalidadeCartao:true,val:5}],2026,11,'2026-12-05');
+ if(casos.total!==40||casos.lancado!==25||casos.previsto!==15)throw Error('Falha em mensalidade e compra futura');
+ getParcelasCartao=originalParcelas; today=originalHoje;
  report(true,'Cadastro separado para conta e cartão, entrada automática, saldo e idempotência');
 }catch(e){report(false,e.stack||e.message);}
 },1200);

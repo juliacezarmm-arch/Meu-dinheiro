@@ -168,6 +168,10 @@ table{width:100%;border-collapse:collapse;font-size:13px;table-layout:fixed}
 #cc-wrap .cc-group-title:not(:first-child) th{padding-top:15px}
 #cc-wrap .cc-group-title th:first-child{text-align:left}
 #cc-wrap .cc-group-title th.cc-money{text-align:left;font-variant-numeric:tabular-nums;white-space:nowrap;color:#9FE1CB}
+#page-cartao .cc-invoice-cards{grid-template-columns:repeat(4,minmax(0,1fr))}
+#page-cartao .cc-invoice-cards .card{min-width:0;padding-inline:10px}
+#page-cartao .cc-invoice-cards .value{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+@media(max-width:650px){#page-cartao .cc-invoice-cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
 #page-cartao .cc-launch-title{display:flex;align-items:center;justify-content:space-between;gap:8px}
 #page-cartao .cc-launch-title #cc-total-display{color:#9FE1CB;font-size:12px;font-weight:800;white-space:nowrap;font-variant-numeric:tabular-nums}
 
@@ -1554,9 +1558,11 @@ body.file-closed .nav,body.file-closed .page{opacity:.45;pointer-events:none}
       <button class="btn-green" id="cc-cancel-edit" onclick="cancelCartaoEdit()" style="display:none;background:#242423;border:1px solid #3a3934;margin-top:8px" title="Cancela a edição e limpa o formulário.">Cancelar edição</button>
     </div>
 
-    <div class="cards">
-      <div class="card" title="Valor do cartão que vence no mês selecionado."><div class="label">Fatura do mês</div><div class="value amber" id="cc-mes">R$ 0</div></div>
-      <div class="card" title="Valor previsto para vencer no próximo mês."><div class="label">Próximo mês</div><div class="value" id="cc-prox" style="color:var(--color-text-primary)">R$ 0</div></div>
+    <div class="cards cc-invoice-cards" role="group" aria-label="Resumo da fatura">
+      <div class="card" title="Total projetado da fatura: já lançado mais ainda previsto."><div class="label">Fatura do mês</div><div class="value amber" id="cc-mes">R$ 0</div></div>
+      <div class="card" title="Lançamentos já registrados no Meu Dinheiro para esta fatura, com os estornos descontados. Não indica pagamento da fatura."><div class="label">Já lançado</div><div class="value" id="cc-lancado">R$ 0</div></div>
+      <div class="card" title="Cobranças agendadas que ainda não entraram nos lançamentos desta fatura."><div class="label">Ainda previsto</div><div class="value" id="cc-previsto">R$ 0</div></div>
+      <div class="card" title="Total projetado da fatura do próximo mês."><div class="label">Próximo mês</div><div class="value" id="cc-prox" style="color:var(--color-text-primary)">R$ 0</div></div>
     </div>
     <div id="cc-card-breakdown" class="cc-card-breakdown" hidden></div>
 
@@ -3897,6 +3903,7 @@ function getParcelasCartao(){
       const venc=vencimentoDaCompra(c,i);
       parcelas.push({
         id:c.id+'-'+i,cardId:c.cardId,
+        dataCompra:c.data,
         data:isoDate(venc.getFullYear(),venc.getMonth(),venc.getDate()),
         desc:(n>1?`Parcela ${i+1}/${n} - `:'Cartão - ')+c.desc+(c.banco?' ('+c.banco+(nomeProduto?' · '+nomeProduto:'')+')':''),
         tipo:'cartao',
@@ -4073,6 +4080,18 @@ function renderResumoCartoes(parcelasMes,totalMes){
   box.innerHTML=linhas.join('');
   box.hidden=false;
 }
+function separarValoresFatura(parcelas,ano,mes,hoje){
+  let lancado=0,previsto=0;
+  for(const p of parcelas){
+    if(!isSameMonthDate(p.data,ano,mes))continue;
+    const centavos=Math.round(Number(p.val||0)*100);
+    // A data da fatura seleciona a competência; a data da compra indica se já ocorreu.
+    const dataLancamento=p.mensalidadeCartao?p.data:p.dataCompra;
+    if(p.previsto===true||(dataLancamento&&dataLancamento>hoje))previsto+=centavos;
+    else lancado+=centavos;
+  }
+  return {lancado:lancado/100,previsto:previsto/100,total:(lancado+previsto)/100};
+}
 function renderCartao(){
   const viewYear=cartaoMes.getFullYear();
   const viewMonth=cartaoMes.getMonth();
@@ -4092,7 +4111,10 @@ function renderCartao(){
     const key=monthKey(d.getFullYear(),d.getMonth());
     map[key]=((map[key]||0)*100+Math.round(Number(p.val||0)*100))/100;
   }
-  document.getElementById('cc-mes').textContent=fmt(map[nowKey]||0);
+  const resumoValor=separarValoresFatura(parcelasFiltradas,viewYear,viewMonth,today());
+  document.getElementById('cc-mes').textContent=fmt(resumoValor.total);
+  document.getElementById('cc-lancado').textContent=fmt(resumoValor.lancado);
+  document.getElementById('cc-previsto').textContent=fmt(resumoValor.previsto);
   document.getElementById('cc-prox').textContent=fmt(map[nextKey]||0);
 
   const keys=Object.keys(map).sort().filter(k=>k>=nowKey&&Math.round(map[k]*100)!==0).slice(0,6);
