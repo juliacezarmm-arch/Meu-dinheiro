@@ -297,16 +297,33 @@ td:last-child{white-space:normal}
 .month-fill{height:100%;border-radius:999px;min-width:4px}
 .month-value{font-size:12px;font-weight:700;text-align:right}
 .month-note{font-size:11px;color:var(--color-text-secondary);margin-left:19px;margin-top:3px}
-/* Responsive category grid, limited to the summary's credit card chart. */
-.summary-credit-categories .month-bars{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.summary-credit-categories .month-bars>div{min-width:0;display:flex}
-.summary-credit-categories .month-row{width:100%;min-width:0;grid-template-columns:minmax(0,1fr);grid-template-areas:"label" "value" "track";grid-template-rows:auto auto 6px;align-content:space-between;gap:4px;padding:8px 9px;background:#121211;border:1px solid #31302c;border-radius:var(--border-radius-md)}
-.summary-credit-categories .month-label{grid-area:label;min-width:0;align-items:flex-start;line-height:1.25;overflow-wrap:anywhere}
-.summary-credit-categories .chart-dot{width:7px;height:7px;margin-top:4px}
-.summary-credit-categories .month-value{grid-area:value;text-align:left;margin:0;padding-left:14px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
-.summary-credit-categories .month-track{grid-area:track;height:6px}
-@media(min-width:700px){.summary-credit-categories .month-bars{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media(max-width:360px){.summary-credit-categories .month-row{padding:7px 6px}}
+/* Credit-card ranking in the summary; other charts keep their own layout. */
+.summary-credit-total{background:#241c13;border:1px solid #544022;border-radius:12px;padding:.8rem .9rem;margin:0 0 .85rem}
+.summary-credit-total span{display:block;color:#f3ddbc;font-size:12px;font-weight:700;margin-bottom:3px}
+.summary-credit-total strong{display:block;color:#fff2df;font-size:clamp(23px,6vw,32px);font-variant-numeric:tabular-nums;line-height:1.15}
+.summary-credit-heading{margin-bottom:.3rem}
+.summary-credit-heading h4{font-size:16px;margin:0 0 2px}
+.summary-credit-heading p,.summary-credit-note{color:var(--color-text-secondary);font-size:12px;line-height:1.4}
+.summary-credit-note{margin:.65rem 0 0}
+.summary-credit-list{list-style:none;padding:0;margin:0}
+.summary-credit-item{padding:.62rem .55rem;border-bottom:1px solid #31302c}
+.summary-credit-item.is-top{background:#211a12;border:1px solid #583f22;border-radius:9px}
+.summary-credit-line{display:grid;grid-template-columns:1.45rem minmax(0,1fr) max-content;align-items:start;gap:.28rem}
+.summary-credit-rank{color:#c5c3ba;font-variant-numeric:tabular-nums;font-size:13px;font-weight:750}
+.summary-credit-name{font-size:14px;font-weight:750;line-height:1.3;overflow-wrap:anywhere}
+.summary-credit-number{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:2px 8px;text-align:right;font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.summary-credit-percent{font-weight:800}
+.summary-credit-item.is-top .summary-credit-rank,.summary-credit-item.is-top .summary-credit-number{color:#ffca83}
+.summary-credit-badge{display:inline-block;margin:.18rem 0 0;color:#ffca83;font-size:10px;font-weight:750}
+.summary-credit-track{height:6px;margin:7px 0 0 1.73rem;border-radius:999px;background:#353431;overflow:hidden}
+.summary-credit-fill{display:block;height:100%;border-radius:inherit;background:#c98a37}
+.summary-credit-item.is-top .summary-credit-fill{background:#ffb957}
+.summary-credit-more{margin-top:.7rem}
+.summary-credit-more>summary{display:block;cursor:pointer;list-style:none;text-align:center;border:1px solid #625540;border-radius:8px;padding:.55rem .6rem;color:#ffdfb3;font-size:12px;font-weight:750}
+.summary-credit-more>summary::-webkit-details-marker{display:none}
+.summary-credit-more>summary:focus-visible{outline:2px solid #ffca83;outline-offset:2px}
+.summary-credit-more[open]>summary .more-closed,.summary-credit-more:not([open])>summary .more-open{display:none}
+@media(max-width:480px){.summary-credit-number{flex-direction:column;align-items:flex-end}}
 
 .invest-flow-list{gap:13px}
 .invest-flow-item{min-width:0}
@@ -2981,6 +2998,35 @@ function renderBarList(items,color,emptyText){
       </div>
     </div>`;
   }).join('')}</div>`;
+}
+
+function renderResumoCartaoRanking(items,total,monthLabel,temSaldoInicial){
+  const valid=items.filter(x=>Number.isFinite(x.val)&&x.val>0).sort((a,b)=>b.val-a.val);
+  const positive=valid.reduce((sum,x)=>sum+x.val,0);
+  const baseFatura=Number.isFinite(total)&&total>0&&Math.abs(positive-total)<0.005;
+  const base=baseFatura?total:positive;
+  const percent=new Intl.NumberFormat('pt-BR',{style:'percent',minimumFractionDigits:2,maximumFractionDigits:2});
+  const row=(item,i)=>{
+    const ratio=item.val/base;
+    return `<li class="summary-credit-item${i===0?' is-top':''}">
+      <div class="summary-credit-line">
+        <span class="summary-credit-rank" aria-hidden="true">${i+1}</span>
+        <div class="summary-credit-name">${escHtml(item.label)}${i===0?'<br><span class="summary-credit-badge">Maior gasto</span>':''}</div>
+        <div class="summary-credit-number"><span>${fmt(item.val)}</span><span class="summary-credit-percent">${percent.format(ratio)}</span></div>
+      </div>
+      <div class="summary-credit-track" aria-hidden="true"><span class="summary-credit-fill" style="width:${(ratio*100).toFixed(4)}%"></span></div>
+    </li>`;
+  };
+  const extra=valid.length-5;
+  return `<div class="summary-credit-ranking">
+    <div class="summary-credit-total"><span>Fatura prevista · ${escHtml(monthLabel)}</span><strong>${fmt(total)}</strong></div>
+    ${valid.length?`<div class="summary-credit-heading"><h4>Gastos por categoria</h4><p>${baseFatura?'% do total da fatura':'% da soma das categorias com saldo positivo'}</p></div>
+      <ol class="summary-credit-list" role="list">${valid.slice(0,5).map(row).join('')}</ol>
+      ${extra>0?`<details class="summary-credit-more"><summary><span class="more-closed">${extra===1?'Ver outra categoria':'Ver outras '+extra+' categorias'} ›</span><span class="more-open">Ver menos categorias</span></summary>
+        <ol class="summary-credit-list" start="6" role="list">${valid.slice(5).map((item,i)=>row(item,i+5)).join('')}</ol>
+      </details>`:''}`:'<div class="empty">Nenhuma categoria com gastos positivos neste mês.</div>'}
+    <p class="summary-credit-note">${temSaldoInicial?'O saldo disponível só muda após lançar o pagamento no extrato.':'Esses valores entram como saída no resumo.'}</p>
+  </div>`;
 }
 
 function objToItems(obj,color){
@@ -6041,15 +6087,9 @@ function updateResumo(){
           <div class="chart-title-line"><button class="chart-toggle" onclick="toggleResumoChart('cartao')" title="Abrir ou fechar o resumo do cartão de crédito.">${resumoCharts.cartao?'-':'+'}</button><h3>Cartão de crédito</h3></div>
           <p>Parcelas e compras do cartão que vencem em ${monthLabel}.</p>
         </div>
-        <div class="chart-total">${fmt(ccMes)}</div>
+        ${resumoCharts.cartao?'':`<div class="chart-total">${fmt(ccMes)}</div>`}
       </div>
-      ${resumoCharts.cartao?`
-      <div class="month-message">
-        <strong>${topText(cartaoItems,'Nenhuma parcela de cartão neste mês.','O cartão pesou mais com')}</strong>
-        <span>${S.saldoInicial?'Previsão de fatura. Apenas o pagamento lançado como saída reduz o dinheiro disponível.':'Esses valores entram como saída no resumo.'}</span>
-      </div>
-      <div class="summary-credit-categories">${renderBarList(cartaoItems,'#BA7517','Nenhuma parcela de cartão neste mês.')}</div>
-      `:''}
+      ${resumoCharts.cartao?renderResumoCartaoRanking(cartaoItems,ccMes,monthLabel,!!S.saldoInicial):''}
     </div>
     <div class="chart-panel">
       <div class="chart-head">
