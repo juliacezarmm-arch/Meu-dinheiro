@@ -323,7 +323,21 @@ td:last-child{white-space:normal}
 .summary-credit-more>summary::-webkit-details-marker{display:none}
 .summary-credit-more>summary:focus-visible{outline:2px solid #ffca83;outline-offset:2px}
 .summary-credit-more[open]>summary .more-closed,.summary-credit-more:not([open])>summary .more-open{display:none}
-@media(max-width:480px){.summary-credit-number{flex-direction:column;align-items:flex-end}}
+.summary-credit-ranking{container-type:inline-size}
+@container (min-width:250px){
+  .summary-credit-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:.65rem}
+  .summary-credit-item{min-width:0;padding:.42rem .42rem}
+  .summary-credit-item.is-top{grid-column:1/-1;padding:.5rem .55rem}
+  .summary-credit-item:not(.is-top) .summary-credit-line{grid-template-columns:1.05rem minmax(0,1fr);gap:2px .28rem}
+  .summary-credit-item:not(.is-top) .summary-credit-name{min-width:0;font-size:13px}
+  .summary-credit-item:not(.is-top) .summary-credit-number{grid-column:2;flex-direction:row;align-items:baseline;justify-content:space-between;gap:2px 5px;font-size:12px;text-align:left}
+  .summary-credit-item:not(.is-top) .summary-credit-track{height:5px;margin:4px 0 0 1.33rem}
+  .summary-credit-more[open] .summary-credit-list{margin-top:.3rem}
+}
+@media(max-width:480px){.summary-credit-item.is-top .summary-credit-number{flex-wrap:wrap}}
+@container (max-width:249px){
+  .summary-credit-number{flex-direction:column;align-items:flex-end}
+}
 
 .invest-flow-list{gap:13px}
 .invest-flow-item{min-width:0}
