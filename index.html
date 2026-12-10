@@ -297,6 +297,17 @@ td:last-child{white-space:normal}
 .month-fill{height:100%;border-radius:999px;min-width:4px}
 .month-value{font-size:12px;font-weight:700;text-align:right}
 .month-note{font-size:11px;color:var(--color-text-secondary);margin-left:19px;margin-top:3px}
+/* Responsive category grid, limited to the summary's credit card chart. */
+.summary-credit-categories .month-bars{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.summary-credit-categories .month-bars>div{min-width:0;display:flex}
+.summary-credit-categories .month-row{width:100%;min-width:0;grid-template-columns:minmax(0,1fr);grid-template-areas:"label" "value" "track";grid-template-rows:auto auto 6px;align-content:space-between;gap:4px;padding:8px 9px;background:#121211;border:1px solid #31302c;border-radius:var(--border-radius-md)}
+.summary-credit-categories .month-label{grid-area:label;min-width:0;align-items:flex-start;line-height:1.25;overflow-wrap:anywhere}
+.summary-credit-categories .chart-dot{width:7px;height:7px;margin-top:4px}
+.summary-credit-categories .month-value{grid-area:value;text-align:left;margin:0;padding-left:14px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.summary-credit-categories .month-track{grid-area:track;height:6px}
+@media(min-width:700px){.summary-credit-categories .month-bars{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:360px){.summary-credit-categories .month-row{padding:7px 6px}}
+
 .invest-flow-list{gap:13px}
 .invest-flow-item{min-width:0}
 .invest-flow-detail{font-size:11px;color:var(--color-text-secondary);line-height:1.5;margin:5px 0 0 19px;overflow-wrap:anywhere}
@@ -6037,7 +6048,7 @@ function updateResumo(){
         <strong>${topText(cartaoItems,'Nenhuma parcela de cartão neste mês.','O cartão pesou mais com')}</strong>
         <span>${S.saldoInicial?'Previsão de fatura. Apenas o pagamento lançado como saída reduz o dinheiro disponível.':'Esses valores entram como saída no resumo.'}</span>
       </div>
-      ${renderBarList(cartaoItems,'#BA7517','Nenhuma parcela de cartão neste mês.')}
+      <div class="summary-credit-categories">${renderBarList(cartaoItems,'#BA7517','Nenhuma parcela de cartão neste mês.')}</div>
       `:''}
     </div>
     <div class="chart-panel">
