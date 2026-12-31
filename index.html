@@ -1890,8 +1890,8 @@ const CATEGORIAS={
     'Tecnologia':['Celular','Notebook','Softwares','Computador','Assinaturas digitais','Games','Equipamentos'],
     'Impostos e taxas':['Multas','Imposto de renda'],
     'Doações e apoio':['Doações','Ajuda familiar','Apoio a amigos'],
-    'Outros':['Presentes','Emergências','Compras diversas','Serviços gerais'],
-    'Cartão de crédito':['Pagamento de fatura']
+    'Transferências':['Transferência para terceiros'],
+    'Outros':['Presentes','Emergências','Compras diversas','Serviços gerais']
   }
 };
 let resumoMes=new Date();
@@ -3676,8 +3676,7 @@ function resetCartaoForm(){
   document.getElementById('cc-cancel-installment').style.display='none';
   document.getElementById('cc-desc').value='';
   document.getElementById('cc-val').value='';
-  document.getElementById('cc-categoria').value='';
-  document.getElementById('cc-subcategoria').innerHTML='<option value="">Selecione subcategoria</option>';
+  updateCartaoCategories();
   document.getElementById('cc-gasto-tipo').value='';
   document.getElementById('cc-preview').textContent='';
   document.getElementById('cc-submit').innerHTML='<i class="ti ti-plus" aria-hidden="true"></i> Adicionar';
@@ -3755,9 +3754,10 @@ function editCartao(id){
   document.getElementById('cc-tipo').value=item.tipo||'compra';
   document.getElementById('cc-parcelas-wrap').style.display=item.tipo==='parcelado'?'block':'none';
   document.getElementById('cc-parcelas').value=String(item.parcelas||2);
-  document.getElementById('cc-categoria').value=item.categoria||'';
+  updateCartaoCategories();
+  opcaoHistoricaEdicao(document.getElementById('cc-categoria'),item.categoria);
   updateCartaoSubcategorias();
-  document.getElementById('cc-subcategoria').value=item.subcategoria||'';
+  opcaoHistoricaEdicao(document.getElementById('cc-subcategoria'),item.subcategoria);
   document.getElementById('cc-gasto-tipo').value=item.gastoTipo||'';
   document.getElementById('cc-desc').value=item.desc||'';
   document.getElementById('cc-val').value=item.val||'';
