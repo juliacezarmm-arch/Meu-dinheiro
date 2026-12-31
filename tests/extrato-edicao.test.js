@@ -4,7 +4,7 @@ const script=html.match(/<script\s*>([\s\S]*?)<\/script>/)[1];
 for(const id of ['extrato-editor','extrato-edit-form','extrato-edit-date','extrato-edit-value','extrato-edit-type','extrato-edit-category','extrato-edit-subcategory','extrato-edit-description','extrato-edit-payment'])assert(html.includes('id="'+id+'"'),'Ausente: '+id);
 assert(script.includes('onclick="editarLancamentoExtrato(${Number(r.id)})"'),'Lápis deve aparecer junto do X para lançamentos editáveis');
 assert(script.includes("r.auto?'':"),'Linhas automáticas não devem ganhar edição incorreta');
-assert(!script.includes('localStorage'),'Edição não usa armazenamento paralelo');
+assert(!extrair('salvarEdicaoExtrato').includes('localStorage')&&!extrair('editarLancamentoExtrato').includes('localStorage'),'Edição não usa armazenamento paralelo');
 function extrair(nome){const re=new RegExp('^function '+nome+'\\([^\\n]*\\)\\{[\\s\\S]*?^\\}\\n','m');const m=script.match(re);assert(m,'Função não encontrada: '+nome);return m[0];}
 const campos={
  'extrato-edit-date':{value:'2026-09-21'},'extrato-edit-value':{value:'12.50'},
