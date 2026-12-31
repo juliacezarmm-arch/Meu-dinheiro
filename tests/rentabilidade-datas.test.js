@@ -35,3 +35,10 @@ assert.equal(JSON.stringify(ctx.item),original,'Calcular percentuais não modifi
 ctx.other={id:2,historico:[{id:'i',tipo:'atualizacao',data:'2026-09-30',valor:1000},{id:'j',tipo:'atualizacao',data:'2026-10-07',valor:1010}]};
 const both=run('resumoGrupoInvestimentosPeriodo([item,other])');close(both.pct,(9+10)/(capital+1000)*100);
 console.log('PASS: Modified Dietz por datas, referências, capital inválido, histórico sintético, períodos e consolidação, consolidação sem média de taxas e histórico intacto');
+
+// Os cards não substituem o rendimento do período pela variação da última avaliação.
+const card=extract('renderDestinoCard');
+assert(card.includes('const periodo=calcInvestPeriodResult(item);'));
+assert(!card.includes('ultimaConferenciaInvestimento(item)'));
+assert(card.includes('Rendimento do mês')&&card.includes('Rendimento do ano'));
+console.log('PASS: cards usam o mesmo período do resumo');
