@@ -409,7 +409,7 @@ td:last-child{white-space:normal}
 .goal-card .plain-card span{font-size:10.5px;line-height:1.25}
 .goal-card input[type="month"]{padding:7px 9px;font-size:12px}
 .history-head{display:grid;grid-template-columns:1fr;gap:8px;align-items:center;margin-bottom:.6rem}
-.history-row{display:grid;grid-template-columns:64px minmax(180px,1fr) 110px 24px;gap:10px;align-items:center;border-top:1px solid #31302c;padding:.65rem 0;font-size:12px}
+.history-row{display:grid;grid-template-columns:64px minmax(180px,1fr) 110px 64px;gap:10px;align-items:center;border-top:1px solid #31302c;padding:.65rem 0;font-size:12px}
 .history-row strong,.history-kind{overflow-wrap:anywhere}
 .history-kind{color:var(--color-text-secondary)}
 .history-value{text-align:right;font-weight:800}
@@ -782,9 +782,16 @@ body.file-closed .nav,body.file-closed .page{opacity:.45;pointer-events:none}
 .invest-update-flow .update-correction{display:flex;gap:8px;align-items:flex-start;font-size:12px;line-height:1.4;margin:0 0 10px;color:#e6e3d9}
 .invest-update-flow .update-correction input{width:16px;min-width:16px;height:16px;margin:1px 0 0;box-shadow:none;accent-color:#9fe1cb}
 .invest-chart-filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-#invest-modal-content .history-row{grid-template-columns:64px minmax(0,1fr) 110px 24px}
+#invest-modal-content .history-row{grid-template-columns:64px minmax(0,1fr) 110px 64px}
+.history-actions{display:flex;justify-content:flex-end;align-items:center;gap:4px;min-width:0}
+.history-actions .del{display:inline-flex;align-items:center;justify-content:center;flex:none;width:30px;height:30px;padding:0;line-height:1;box-sizing:border-box;font-size:15px}
+.history-actions .del .ti{display:inline-flex;align-items:center;justify-content:center;line-height:1;margin:0}
+.history-actions .del:focus-visible{outline:2px solid #9fe1cb;outline-offset:2px}
+.history-edit-form{padding:10px 0;border-top:1px solid #31302c}
+.history-edit-form .history-edit-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:8px}
+.history-edit-form .input-caption{min-width:0}
 #invest-modal-content .stock-chart{max-width:100%;overflow-x:auto}
-@media(max-width:580px){.invest-dialog{padding:10px}.invest-modal-panel{padding:16px;max-height:calc(100dvh - 20px)}#invest-modal-content .row2{grid-template-columns:1fr}#invest-modal-content .history-row{grid-template-columns:52px minmax(0,1fr) 80px 24px;gap:5px;font-size:11px}#invest-modal-content .history-value{font-size:11px}.invest-modal-heading h2{font-size:17px}.inv-rend-percent{font-size:12px}}
+@media(max-width:580px){.invest-dialog{padding:10px}.invest-modal-panel{padding:16px;max-height:calc(100dvh - 20px)}#invest-modal-content .row2{grid-template-columns:1fr}#invest-modal-content .history-row{grid-template-columns:44px minmax(0,1fr) 74px 64px;gap:5px;font-size:11px}#invest-modal-content .history-value{font-size:11px}.invest-modal-heading h2{font-size:17px}.inv-rend-percent{font-size:12px}}
 
 /* Lista de investimentos: layout aprovado, independente do modo Grade. */
 #inv-wrap .goal-list.inv-list{
@@ -4747,7 +4754,7 @@ function renderConferenciaInvestimento(item,data,valor){
     <div><dt>Saldo esperado sem rendimento</dt><dd>${fmt(c.esperado)}</dd></div>
     <div><dt>Saldo informado agora</dt><dd>${fmt(valor)}</dd></div>
     <div><dt>Rendimento desde a última avaliação</dt><dd>${fmt(c.rendimento)}</dd></div></dl>
-    <p class="hint">Movimentações já registradas foram consideradas automaticamente. Se faltar um aporte ou resgate, registre na ação própria antes de atualizar.${c.atravessaMes?' Este intervalo atravessa meses; o rendimento será registrado nesta avaliação, sem inventar uma divisão mensal.':''}</p></details>`;
+    <p class="hint">Movimentações já registradas foram consideradas automaticamente. Registre os aportes comuns pelo Extrato antes de atualizar; use a ação própria para resgates e compras de cripto.${c.atravessaMes?' Este intervalo atravessa meses; o rendimento será registrado nesta avaliação, sem inventar uma divisão mensal.':''}</p></details>`;
 }
 function atualizarConferenciaInvestimento(id){
   const item=S.invest.find(x=>x.id===id),alvo=document.getElementById('update-conference-'+id);
@@ -4928,6 +4935,110 @@ function removerOperacaoInvestimento(item,mov){
   S.extrato=S.extrato.filter(x=>!extIds.has(String(x.id)));
   return true;
 }
+
+function avaliacaoEditavelInvestimento(item,mov){
+  return item?.kind==='investimento'&&mov?.tipo==='atualizacao'&&!mov.operacaoId&&!mov.extId&&!mov.atualizacaoOrigem&&!mov.fluxoCorrigido;
+}
+// Corrige a avaliação existente, nunca cria um aporte ou uma saída no Extrato.
+function planejarEdicaoAvaliacaoInvestimento(item,histId,data,valor){
+  const historico=ordenarHistoricoInvest(item),mov=historico.find(h=>String(h.id)===String(histId));
+  if(!avaliacaoEditavelInvestimento(item,mov))throw Error('Esta avaliação faz parte de uma movimentação vinculada. Corrija a operação original para preservar o histórico.');
+  if(!dataISOValida(data)||data>today()||!valorMonetarioValido(valor))throw Error('Informe uma data válida, até hoje, e um saldo não negativo com até duas casas decimais.');
+  if(data===mov.data&&valor===mov.valor)return [];
+  const copia={...item,historico:item.historico.map(h=>({...h}))};
+  const editado=copia.historico.find(h=>String(h.id)===String(histId));
+  const indiceOriginal=historico.indexOf(mov);
+  editado.data=data;editado.valor=valor;
+  if(isCryptoInvest(item)&&mov.cryptoQtd!=null){
+    const qtd=Number(mov.cryptoQtd);
+    if(!Number.isFinite(qtd)||qtd<0||qtd===0&&valor>0||qtd>0&&valor===0)throw Error('Este saldo não corresponde à quantidade registrada da criptomoeda.');
+    if(qtd>0)editado.cryptoCotacao=valor/qtd;
+  }
+  const novaOrdem=ordenarHistoricoInvest(copia);
+  const indiceNovo=novaOrdem.indexOf(editado);
+  if(indiceNovo===0&&indiceOriginal>0)throw Error('A avaliação deve ficar depois do saldo inicial.');
+  if(isCryptoInvest(item)&&novaOrdem.filter(h=>h.tipo==='atualizacao').map(h=>String(h.id)).join('|')!==historico.filter(h=>h.tipo==='atualizacao').map(h=>String(h.id)).join('|'))
+    throw Error('A data não pode inverter a ordem das posições registradas da criptomoeda.');
+  const conferirSaldo=dest=>{
+    let saldo=0;
+    for(const h of ordenarHistoricoInvest(dest)){
+      if(h.tipo==='aporte')saldo+=h.valor;
+      else if(h.tipo==='atualizacao')saldo=h.valor;
+      else if(h.tipo==='resgate'){
+        if(h.valor>saldo+0.000001)throw Error('A correção deixaria um resgate posterior sem saldo suficiente. Nenhum dado foi alterado.');
+        saldo-=h.valor;
+      }
+      saldo=Math.round(saldo*100)/100;
+    }
+    recalcInvestFromHistory(dest);
+  };
+  conferirSaldo(copia);
+  const planos=[{dest:item,copia}];
+  // Avaliações de metas reservadas são derivadas do rendimento, não dos aportes.
+  // Para um lançamento antigo com dependências posteriores, bloqueie em vez de
+  // alterar silenciosamente os valores de reservas sem uma reconstrução completa.
+  const relacionadas=metasReservadasNoInvestimento(item.id);
+  if(relacionadas.length){
+    const antes=historico[indiceOriginal-1]?.saldo??0;
+    const antesNovo=novaOrdem[indiceNovo-1]?.saldo??0;
+    const ultimaAvaliacao=historico.filter(h=>h.tipo==='atualizacao').slice(-1)[0];
+    if(ultimaAvaliacao!==mov||novaOrdem.filter(h=>h.tipo==='atualizacao').slice(-1)[0]!==editado)
+      throw Error('Há metas vinculadas e avaliações posteriores. Corrija a avaliação mais recente primeiro.');
+    for(const meta of relacionadas){
+      const eventos=ordenarHistoricoInvest(meta);
+      const relacionado=eventos.find(h=>String(h.atualizacaoOrigem)===String(mov.id)||String(h.id)===String(mov.id).replace(/-hist$/,'')+'-meta-'+meta.id);
+      if(!relacionado){
+        if(eventos.some(h=>h.data<=mov.data&&Number(h.saldo||0)>0)||eventos.some(h=>h.data<=data&&Number(h.saldo||0)>0))
+          throw Error('A avaliação possui uma reserva sem atualização vinculada. Nenhum dado foi alterado.');
+        continue;
+      }
+      if(eventos.slice(-1)[0]!==relacionado)throw Error('Há movimentações posteriores na meta vinculada. Nenhum dado foi alterado.');
+      const mc={...meta,historico:meta.historico.map(h=>({...h}))};
+      const derivado=mc.historico.find(h=>String(h.id)===String(relacionado.id));
+      derivado.data=data;
+      const ordemMeta=ordenarHistoricoInvest(mc),idx=ordemMeta.indexOf(derivado);
+      if(idx!==ordemMeta.length-1)throw Error('A data ficaria antes de uma movimentação da meta vinculada.');
+      const reservaAnterior=ordemMeta[idx-1]?.saldo??0;
+      if(antes<=0||antesNovo<=0)throw Error('Não há saldo anterior suficiente para recalcular a reserva vinculada.');
+      derivado.valor=Math.round(reservaAnterior*valor/antesNovo*100)/100;
+      conferirSaldo(mc);planos.push({dest:meta,copia:mc});
+    }
+    const reservado=relacionadas.reduce((total,m)=>total+(planos.find(p=>p.dest===m)?.copia.valorAtual??Number(m.valorAtual||0)),0);
+    if(reservado>copia.valorAtual+0.000001)throw Error('A correção deixaria as metas acima do saldo do investimento. Nenhum dado foi alterado.');
+  }
+  if(isCryptoInvest(item)){
+    const ultima=novaOrdem.filter(h=>h.tipo==='atualizacao'&&h.cryptoQtd!=null).slice(-1)[0];
+    if(ultima===editado&&editado.cryptoCotacao!=null)copia.cryptoCotacao=editado.cryptoCotacao;
+  }
+  return planos;
+}
+function abrirEdicaoAvaliacaoInvestimento(itemId,botao){
+  const item=S.invest.find(x=>String(x.id)===String(itemId)),histId=botao.dataset.historyId;
+  if(!item)return;
+  const mov=ensureInvestHistory(item).find(h=>String(h.id)===String(histId));
+  if(!avaliacaoEditavelInvestimento(item,mov))return;
+  const painel=botao.closest('.goal-panel'),linha=botao.closest('.history-row');
+  painel.querySelector('.history-edit-form')?.remove();
+  const form=document.createElement('form');form.className='history-edit-form';
+  form.innerHTML='<div class="row row2"><label class="input-caption">Data da avaliação<input name="data" type="date" required/></label><label class="input-caption">Valor total avaliado (R$)<input name="valor" type="number" min="0" step="0.01" inputmode="decimal" required/></label></div><p class="hint">Corrige somente esta avaliação. Aportes e resgates continuam vinculados ao histórico original.</p><div class="history-edit-actions"><button type="button" class="del">Cancelar</button><button type="submit">Salvar avaliação</button></div>';
+  form.elements.data.value=mov.data;form.elements.data.max=today();form.elements.valor.value=Number(mov.valor).toFixed(2);
+  form.querySelector('button[type="button"]').onclick=()=>{form.remove();botao.focus();};
+  form.onsubmit=event=>{
+    event.preventDefault();
+    let planos;
+    try{if(!form.elements.valor.value.trim())throw Error('Informe o valor total da avaliação.');planos=planejarEdicaoAvaliacaoInvestimento(item,histId,form.elements.data.value,Number(form.elements.valor.value));}
+    catch(e){appAlert(e.message);return;}
+    if(!planos.length){form.remove();botao.focus();return;}
+    for(const {dest,copia} of planos){
+      dest.historico=copia.historico;recalcInvestFromHistory(dest);
+      if(isCryptoInvest(dest)&&copia.cryptoCotacao!=null)dest.cryptoCotacao=copia.cryptoCotacao;
+    }
+    saveData();refreshInvestViews();
+    appAlert('Avaliação corrigida. O saldo e o rendimento foram recalculados.');
+  };
+  linha.after(form);form.elements.data.focus();
+}
+
 function delInvestHistory(itemId,histId){
   const item=S.invest.find(x=>String(x.id)===String(itemId));
   if(!item)return;
@@ -5789,7 +5900,10 @@ function renderDestinoCard(item){
           <div>${d.getDate().toString().padStart(2,'0')}/${(d.getMonth()+1).toString().padStart(2,'0')}</div>
           <div><strong>${escHtml(nome)}</strong><div class="history-kind">${escHtml(extra)}</div></div>
           <div class="history-value" style="color:${cor}">${sinal}${fmt(h.valor||0)}</div>
-          <button class="del" onclick="delInvestHistory(${item.id},'${h.id}')" ${h.operacaoId?'data-confirm-message="Desfazer esta operação? A compra, a posição gerada e os lançamentos vinculados serão removidos juntos."':''} aria-label="Remover movimento" title="${h.operacaoId?'Desfaz a operação completa, incluindo a compra e a posição associada.':'Remove este movimento do histórico se foi lançado errado.'}"><i class="ti ti-x" aria-hidden="true"></i></button>
+          <div class="history-actions">
+            ${avaliacaoEditavelInvestimento(item,h)?`<button type="button" class="del" data-history-id="${escHtml(h.id)}" onclick="abrirEdicaoAvaliacaoInvestimento(${item.id},this)" aria-label="Editar avaliação" title="Editar a data e o valor desta avaliação">✎</button>`:''}
+            <button type="button" class="del" data-history-id="${escHtml(h.id)}" onclick="delInvestHistory(${item.id},this.dataset.historyId)" ${h.operacaoId?'data-confirm-message="Desfazer esta operação? A compra, a posição gerada e os lançamentos vinculados serão removidos juntos."':''} aria-label="Remover movimento" title="${h.operacaoId?'Desfaz a operação completa, incluindo a compra e a posição associada.':'Remove este movimento do histórico se foi lançado errado.'}"><span aria-hidden="true">×</span></button>
+          </div>
         </div>`;
       }).join(''):saldoAnterior>0?'':'<div class="empty">Nenhum movimento neste mês.</div>'}
     </div>`:'';
@@ -5833,7 +5947,7 @@ function renderDestinoCard(item){
     const menu=`<div class="inv-card-menu${menuAberto?' open':''}">
       <button onclick="investMenuId=null;toggleInvestAction(${item.id},'dados')">Editar dados</button>
       <button onclick="investMenuId=null;toggleInvestAction(${item.id},'atualizar')">Atualizar saldo</button>
-      <button onclick="investMenuId=null;toggleInvestAction(${item.id},'aportar')">${isCryptoInvest(item)?'Comprar cripto':'Colocar dinheiro'}</button>
+      ${isCryptoInvest(item)?`<button onclick="investMenuId=null;toggleInvestAction(${item.id},'aportar')">Comprar cripto</button>`:''}
       <button onclick="investMenuId=null;toggleInvestAction(${item.id},'corrigir-historico')">Corrigir histórico</button>
       <button onclick="investMenuId=null;toggleInvestAction(${item.id},'resgatar')">Resgatar</button>
       <button onclick="investMenuId=null;toggleInvestHistory(${item.id})">Histórico</button>
