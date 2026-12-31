@@ -15,7 +15,7 @@ const campos={
 const dados={extrato:[{id:42,data:'2026-09-20',tipo:'saida',categoria:'Alimentação',subcategoria:'Lanche',desc:'Almoço',pagamento:'debito',gastoTipo:'variavel',val:10}],invest:[],saldoInicial:{data:'2026-09-18',valor:100,idsIgnorados:[]}};
 let gravacoes=0,mensagens=[],renderizacoes=0;
 const ctx=vm.createContext({S:dados,document:{getElementById:id=>campos[id]},Date,Math,Number,String,Map,Array,
- editingExtratoId:42,extratoMes:new Date(),today:()=> '2026-09-21',
+ editingExtratoId:42,editingExtratoOrigem:'extrato',transferenciaCriptoSemDestino:()=>false,extratoMes:new Date(),today:()=> '2026-09-21',
  dataISOValida:v=>/^2026-09-(20|21)$/.test(v),valorMonetarioValido:v=>Number.isFinite(v)&&v>=0&&Math.round(v*100)===v*100,
  appAlert:m=>mensagens.push(m),saveData:()=>gravacoes++,fecharJanela:()=>{},
  renderInvest:()=>renderizacoes++,renderMetas:()=>renderizacoes++,renderCartao:()=>renderizacoes++,renderExtrato:()=>renderizacoes++,updateResumo:()=>renderizacoes++,
@@ -32,14 +32,21 @@ assert.strictEqual(renderizacoes,5,'Atualiza telas e totais');
 campos['extrato-edit-value'].value='0';vm.runInContext('salvarEdicaoExtrato()',ctx);
 assert.strictEqual(gravacoes,1,'Valor inválido não grava');
 assert.strictEqual(dados.extrato[0].val,12.5);
-// Pagamento vinculado: não permite valor acima da fatura e mantém cardId/faturaMes.
+// No Extrato, o valor permanece travado mesmo que o campo seja manipulado.
 dados.extrato[0]={id:42,data:'2026-09-20',tipo:'saida',cardId:7,faturaMes:'2026-09',val:30};
 campos['extrato-edit-value'].value='250';vm.runInContext('salvarEdicaoExtrato()',ctx);
 assert.strictEqual(dados.extrato[0].val,30);
-assert.strictEqual(gravacoes,1);
+assert.strictEqual(dados.extrato[0].data,'2026-09-21');
+assert.strictEqual(gravacoes,2);
+// O ajuste do valor passa pela aba Cartão e mantém o vínculo.
+ctx.editingExtratoOrigem='cartao';
+campos['extrato-edit-value'].value='250';vm.runInContext('salvarEdicaoExtrato()',ctx);
+assert.strictEqual(dados.extrato[0].val,30);
+assert.strictEqual(gravacoes,2);
 campos['extrato-edit-value'].value='40';vm.runInContext('salvarEdicaoExtrato()',ctx);
 assert.strictEqual(dados.extrato[0].val,40);
 assert.strictEqual(dados.extrato[0].faturaMes,'2026-09');
+ctx.editingExtratoOrigem='extrato';
 // Aporte vinculado: altera histórico no mesmo registro, sem criar outro.
 dados.invest=[{id:9,kind:'investimento',valorAtual:100,historico:[{id:'42-hist',extId:42,tipo:'aporte',data:'2026-09-20',valor:100}]}];
 dados.extrato[0]={id:42,data:'2026-09-20',tipo:'investimento',destId:9,val:100};
