@@ -286,7 +286,7 @@ function openRecEditor(id=null,mode='conta',reactivate=false,priceUpdate=false){
  placeCardRow();cardOptions();cardSelect.value=r&&r.cartaoId?String(r.cartaoId):'';
  recurrenceConfirmation();
  if($('rec-confirm')&&r&&r.metodo!=='boleto')$('rec-confirm').checked=!!r.exigirConfirmacao;
- $('rec-category').value=r?r.categoria:'';recurrenceSubcategories();$('rec-subcategory').value=r?r.subcategoria:'';
+ $('rec-category').value=r?r.categoria:'';recurrenceSubcategories();$('rec-subcategory').value=r?(r.categoria==='Alimentação'?({'Feira':'Feira e hortifruti','Hortifruti':'Feira e hortifruti','Açougue':'Mercado','Peixaria':'Mercado','Bebidas':'Mercado','Almoço':'Restaurante','Jantar':'Restaurante','Lanche':'Lanches e fast-food','Lanchonete':'Lanches e fast-food','Café':'Confeitaria e doces','Confeitaria':'Confeitaria e doces','Sorveteria':'Confeitaria e doces','Marmita':'Almoço no trabalho'}[r.subcategoria]||r.subcategoria):r.subcategoria):'';
  $('rec-frequency').value=r?r.frequencia:'mensal';$('rec-start').value=editingRecReactivation||editingRecPriceUpdate?today():r?r.inicio:today();
  $('rec-day').value=r&&r.frequencia==='mensal'?String(r.diaCobranca||Number(r.inicio.slice(8))):'';
  recurrenceTiming();
