@@ -6009,10 +6009,7 @@ function renderDestinoCard(item){
     </div>`:'';
   if(item.kind==='investimento'){
     const semAvaliacao=!temAvaliacaoInvestimentoNoPeriodo(item);
-    const conferencia=semAvaliacao?null:ultimaConferenciaInvestimento(item);
-    const atual=investPeriodo==='mes'&&isoDate(investMes.getFullYear(),investMes.getMonth(),1).slice(0,7)===today().slice(0,7);
-    const mensal=calcInvestPeriodResult(item);
-    const periodo=atual&&conferencia?{...mensal,rendimento:conferencia.rendimento,pct:conferencia.pct}:mensal;
+    const periodo=calcInvestPeriodResult(item);
     const visual=investTipoVisual(item.tipo);
     const criptoLogo=investLogoCripto(item);
     const iconePadrao=investTipoIconeResumo(visual.cls,visual.icon);
@@ -6040,7 +6037,7 @@ function renderDestinoCard(item){
         </div>
         <div class="inv-card-stats">
           <div class="inv-card-metric inv-card-balance"><span>${semAvaliacao?'Último saldo registrado':'Valor atual'}</span><strong>${fmt(periodo.final)}</strong></div>
-          <div class="inv-card-metric inv-card-yield"><span title="${semAvaliacao?'Atualize o saldo para conhecer o rendimento deste período':atual&&conferencia?'Intervalo de '+conferencia.dataAnterior+' a '+conferencia.data+'; retorno estimado pelas datas dos fluxos (Modified Dietz)':'Resultado pelas avaliações registradas no período'}">${semAvaliacao?'Sem avaliação em '+periodoLabel:atual&&conferencia?'Desde a última avaliação':'Rendimento ('+periodoLabel+')'}</span><div class="inv-grade-yield-values"><strong class="${cls}">${semAvaliacao?'—':(periodo.rendimento>0?'+':'')+fmt(periodo.rendimento)}</strong><small class="${cls}">${pct}</small></div></div>
+          <div class="inv-card-metric inv-card-yield"><span title="${semAvaliacao?'Atualize o saldo para conhecer o rendimento deste período':'Resultado pelas avaliações registradas em '+periodoLabel+'; retorno estimado (Modified Dietz)'}">${semAvaliacao?'Sem avaliação em '+periodoLabel:investPeriodo==='ano'?'Rendimento do ano':'Rendimento do mês'}</span><div class="inv-grade-yield-values"><strong class="${cls}">${semAvaliacao?'—':(periodo.rendimento>0?'+':'')+fmt(periodo.rendimento)}</strong><small class="${cls}">${pct}</small></div></div>
           <span class="inv-card-spark ${cls}">${semAvaliacao?'':investSparkline([item])}</span>
         </div>
         <div class="inv-card-menu-wrap"><button class="inv-more-btn" type="button" onclick="toggleInvestCardMenu(${item.id},event)" aria-label="Mais opções de ${escHtml(item.nome)}" aria-expanded="${menuAberto}">⋮</button>${menu}</div>
