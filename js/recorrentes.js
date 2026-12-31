@@ -286,7 +286,7 @@ function openRecEditor(id=null,mode='conta',reactivate=false,priceUpdate=false){
  placeCardRow();cardOptions();cardSelect.value=r&&r.cartaoId?String(r.cartaoId):'';
  recurrenceConfirmation();
  if($('rec-confirm')&&r&&r.metodo!=='boleto')$('rec-confirm').checked=!!r.exigirConfirmacao;
- $('rec-category').value=r?r.categoria:'';recurrenceSubcategories();$('rec-subcategory').value=r?r.subcategoria:'';
+ $('rec-category').value=r?r.categoria:'';recurrenceSubcategories();$('rec-subcategory').value=r?(r.categoria==='Alimentação'&&r.subcategoria==='Supermercado'?'Mercado':r.subcategoria):'';
  $('rec-frequency').value=r?r.frequencia:'mensal';$('rec-start').value=editingRecReactivation||editingRecPriceUpdate?today():r?r.inicio:today();
  $('rec-day').value=r&&r.frequencia==='mensal'?String(r.diaCobranca||Number(r.inicio.slice(8))):'';
  recurrenceTiming();
