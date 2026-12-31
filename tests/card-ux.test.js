@@ -43,3 +43,12 @@ assert.strictEqual(run('S.extrato[0].vencimentoFatura'),'2026-10-10','Vencimento
 assert.strictEqual(run("pagoNaFaturaFinanceira(1,'2026-10')"),20000);
 assert.strictEqual(run("totalDaFaturaFinanceira(1,'2026-10')-pagoNaFaturaFinanceira(1,'2026-10')"),40000,'Pagamento parcial não pode duplicar nem perder saldo');
 console.log('PASS: avisos internos, edição com lápis, vencimento diferente do pagamento, data real e parcela parcial');
+// No Extrato, a confirmação usa o restante real da fatura, nunca o campo editado.
+run("registrarPagamentoFatura(1,'2026-10','extrato')");
+assert.strictEqual(el('card-payment-amount').readOnly,true);
+assert.strictEqual(el('card-payment-amount').value,'400.00');
+el('card-payment-amount').value='1.00';
+run('salvarPagamentoFatura()');
+assert.strictEqual(run("pagoNaFaturaFinanceira(1,'2026-10')"),60000);
+assert.strictEqual(run('S.extrato[1].val'),400);
+console.log('PASS: confirmação pelo Extrato mantém o saldo calculado pelo cartão');
