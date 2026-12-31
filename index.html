@@ -155,6 +155,15 @@ table{width:100%;border-collapse:collapse;font-size:13px;table-layout:fixed}
 #cc-wrap .cc-money{font-variant-numeric:tabular-nums;white-space:nowrap;overflow:visible;text-overflow:clip;font-size:11px;font-weight:700}
 #cc-wrap .cc-money.cc-credit{color:#9FE1CB}
 #cc-wrap .cc-table-wrap{width:100%;overflow-x:auto}
+.cc-payment-panel{border:1px solid #384440;border-radius:9px;padding:10px 12px;margin:0 0 12px;font-size:12px}
+.cc-payment-panel summary{cursor:pointer;font-weight:700;color:#9FE1CB}
+.cc-payment-block{border-top:1px solid #384440;padding:8px 0}
+.cc-payment-top{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.cc-payment-top span{flex:1;font-size:12px}
+.cc-payment-top .site-button{font-size:11px;padding:6px 8px}
+.cc-payment-entry{display:flex;align-items:center;justify-content:space-between;padding:6px 0}
+#extrato-edit-value[readonly],#card-payment-amount[readonly]{opacity:.78;cursor:default}
+#extrato-edit-value-row[hidden],#extrato-edit-invoice-status-row[hidden]{display:none!important}
 #cc-wrap .cc-launch-table{min-width:735px}
 #cc-wrap .cc-launch-table td:nth-child(3) .badge{white-space:nowrap}
 #cc-wrap .cc-launch-table td:nth-child(3){overflow:visible;text-overflow:clip}
@@ -1766,7 +1775,8 @@ body.file-closed .nav,body.file-closed .page{opacity:.45;pointer-events:none}
       <label class="site-field" for="extrato-edit-description">Descrição<input id="extrato-edit-description" type="text" maxlength="40" placeholder="Descrição (opcional)"></label>
       <label class="site-field" for="extrato-edit-payment" id="extrato-edit-payment-row">Forma de pagamento<select id="extrato-edit-payment"></select></label>
     </div>
-    <label class="site-field" for="extrato-edit-value">Valor (R$)<input type="number" id="extrato-edit-value" min="0.01" step="0.01" inputmode="decimal" required></label>
+    <label id="extrato-edit-invoice-status-row" class="site-field" hidden>Status do pagamento<select id="extrato-edit-invoice-status"><option value="pago">Pago</option><option value="nao_pago">Não pago</option></select></label>
+    <label id="extrato-edit-value-row" class="site-field" for="extrato-edit-value">Valor (R$)<input type="number" id="extrato-edit-value" min="0.01" step="0.01" inputmode="decimal" required></label>
     <div class="site-dialog-actions"><button type="button" class="site-button quiet" onclick="fecharJanela('extrato-editor')">Cancelar</button><button type="submit" class="site-button primary">Salvar alteração</button></div>
   </form>
 </div></div>
@@ -1820,7 +1830,7 @@ body.file-closed .nav,body.file-closed .page{opacity:.45;pointer-events:none}
   <div class="site-dialog-heading"><span class="site-dialog-icon" aria-hidden="true">$</span><h2 id="card-payment-title">Marcar como pago</h2></div>
   <p class="site-dialog-copy" id="card-payment-description"></p>
   <form id="card-payment-form" novalidate onsubmit="event.preventDefault();salvarPagamentoFatura()">
-  <label class="site-field">Valor efetivamente pago (R$)<input id="card-payment-amount" type="number" inputmode="decimal" min="0.01" step="0.01" required></label>
+  <label class="site-field"><span id="card-payment-amount-label">Valor efetivamente pago (R$)</span><input id="card-payment-amount" type="number" inputmode="decimal" min="0.01" step="0.01" required></label>
   <label class="site-field">Data em que você pagou<input id="card-payment-date" type="date" required></label>
   <p class="site-dialog-copy">A data já vem preenchida com o dia habitual de pagamento mostrado no Extrato. Só altere se a fatura realmente foi paga em outro dia.</p>
   <div class="site-dialog-actions"><button class="site-button quiet" type="button" onclick="fecharJanela('card-payment-editor')">Cancelar</button><button class="site-button primary" type="submit">Confirmar pagamento</button></div></form>
@@ -1906,6 +1916,7 @@ let investMenuId=null;
 let metaMes=new Date();
 let editingCartaoId=null;
 let editingExtratoId=null;
+let editingExtratoOrigem='extrato';
 let editingRegisteredCardId=null;
 let pagamentoEmEdicao=null;
 let pagamentoPendenteEmEdicao=null;
@@ -2615,16 +2626,18 @@ function salvarEdicaoCartao(){
  if(monthlyFee>0&&!card.monthlyFeeStartMonth)card.monthlyFeeStartMonth=mesEfeito;
  fecharJanela('card-editor');saveData();renderRegisteredCards();renderCartao();renderExtrato();updateResumo();appAlert(monthlyFee>0?'Cartão atualizado. A mensalidade entra automaticamente nas faturas a partir do ciclo atual.':'Mensalidade encerrada a partir do ciclo atual. As faturas anteriores foram preservadas.');
 }
-function registrarPagamentoFatura(cardId,mes){
+function registrarPagamentoFatura(cardId,mes,origem='cartao'){
  if(!saldoInicialValido(S.saldoInicial)){appAlert('Informe primeiro seu saldo inicial no Extrato.');return;}
  const card=S.cartoes.find(x=>String(x.id)===String(cardId));if(!card||!/^\d{4}-\d{2}$/.test(mes))return;
  const total=totalDaFaturaFinanceira(cardId,mes),restante=total-pagoNaFaturaFinanceira(cardId,mes);
  if(total<=0){appAlert('Esse valor é apenas histórico do cartão e não gera saída.');return;}
  if(restante<=0){appAlert('Esta fatura não possui valor pendente.');return;}
- pagamentoEmEdicao={cardId:card.id,mes};document.getElementById('card-payment-title').textContent='Marcar como pago · '+card.bank+(card.nome?' · '+card.nome:'');
+ const somenteConfirmacao=origem==='extrato';
+  pagamentoEmEdicao={cardId:card.id,mes,somenteConfirmacao,restanteInicial:restante};document.getElementById('card-payment-title').textContent='Marcar como pago · '+card.bank+(card.nome?' · '+card.nome:'');
  const habitual=card.paymentDay?' · Você costuma pagar dia '+card.paymentDay+'.':'';
- document.getElementById('card-payment-description').textContent='Fatura '+mes+' · Vencimento dia '+card.dueDay+'.'+habitual+' Restante: '+fmt(restante/100)+'. Escolha a data em que o dinheiro realmente saiu.';
- const amount=document.getElementById('card-payment-amount');amount.value=(restante/100).toFixed(2);amount.max=(restante/100).toFixed(2);
+ document.getElementById('card-payment-description').textContent='Fatura '+mes+' · Vencimento dia '+card.dueDay+'.'+habitual+' Restante: '+fmt(restante/100)+'. Escolha a data em que o dinheiro realmente saiu.'+(somenteConfirmacao?' Para conferir ou ajustar valores e pagamentos parciais, use a aba Cartão.':'');
+ const amount=document.getElementById('card-payment-amount');amount.value=(restante/100).toFixed(2);amount.max=(restante/100).toFixed(2);amount.readOnly=somenteConfirmacao;
+  document.getElementById('card-payment-amount-label').textContent=somenteConfirmacao?'Saldo da fatura a pagar (R$)':'Valor efetivamente pago (R$)';
  const [anoFatura,mesFatura]=mes.split('-').map(Number);
  const ultimoDiaFatura=new Date(anoFatura,mesFatura,0).getDate();
  const diaPrevisto=Math.min(Number(card.paymentDay)||Number(card.dueDay)||10,ultimoDiaFatura);
@@ -2635,10 +2648,12 @@ function registrarPagamentoFatura(cardId,mes){
 }
 function salvarPagamentoFatura(){
  if(!pagamentoEmEdicao)return;
- const {cardId,mes}=pagamentoEmEdicao,card=S.cartoes.find(x=>String(x.id)===String(cardId));if(!card)return fecharJanela('card-payment-editor');
- const campo=document.getElementById('card-payment-amount'),valor=Number(campo.value),dataPagamento=document.getElementById('card-payment-date').value;
+ const {cardId,mes,somenteConfirmacao,restanteInicial}=pagamentoEmEdicao,card=S.cartoes.find(x=>String(x.id)===String(cardId));if(!card)return fecharJanela('card-payment-editor');
+ const campo=document.getElementById('card-payment-amount'),dataPagamento=document.getElementById('card-payment-date').value;
  const restante=totalDaFaturaFinanceira(cardId,mes)-pagoNaFaturaFinanceira(cardId,mes);
- if(campo.value.trim()===''||!valorMonetarioValido(valor)||valor<=0||Math.round(valor*100)>restante){appAlert('Informe o valor realmente pago, sem ultrapassar o restante da fatura.');return;}
+ if(somenteConfirmacao&&restante!==restanteInicial){appAlert('O saldo da fatura mudou. Feche esta janela e confira a fatura na aba Cartão antes de confirmar.');return;}
+ const valor=somenteConfirmacao?restante/100:Number(campo.value);
+ if((!somenteConfirmacao&&campo.value.trim()==='')||!valorMonetarioValido(valor)||valor<=0||Math.round(valor*100)>restante){appAlert('Informe o valor realmente pago, sem ultrapassar o restante da fatura.');return;}
  if(!dataISOValida(dataPagamento)||dataPagamento<S.saldoInicial.data||dataPagamento>today()){appAlert('A data do pagamento deve estar entre o início do controle e hoje.');return;}
  const [ano,mesNumero]=mes.split('-').map(Number),ultimoDia=new Date(ano,mesNumero,0).getDate(),vencimentoFatura=mes+'-'+String(Math.min(Number(card.dueDay),ultimoDia)).padStart(2,'0');
  S.extrato.push({id:novoIdExtrato(),data:dataPagamento,desc:'Pagamento de fatura - '+card.bank+(card.nome?' · '+card.nome:'')+' '+mes,tipo:'saida',categoria:'Cartão de crédito',subcategoria:'Pagamento de fatura',gastoTipo:'variavel',pagamento:'transferencia',val:Math.round(valor*100)/100,cardId:card.id,faturaMes:mes,vencimentoFatura});
@@ -3538,16 +3553,21 @@ function opcaoHistoricaEdicao(select,valor){
   if(valor&&!Array.from(select.options).some(o=>o.value===valor))select.add(new Option(valor,valor));
   select.value=valor||'';
 }
-function editarLancamentoExtrato(id){
+function editarLancamentoExtrato(id,origem='extrato'){
   const item=S.extrato.find(x=>String(x.id)===String(id));
   if(!item)return;
-  editingExtratoId=item.id;
+  editingExtratoId=item.id;editingExtratoOrigem=origem;
   const vinculado=!!(item.destId||item.faturaMes||item.tipo==='investimento'||item.tipo==='meta');
   document.getElementById('extrato-edit-date').value=item.data;
-  document.getElementById('extrato-edit-value').value=String(item.val);
+  const somenteData=!!item.faturaMes&&origem!=='cartao';
+  const valorCampo=document.getElementById('extrato-edit-value');
+  valorCampo.value=String(item.val);valorCampo.readOnly=somenteData;
+  document.getElementById('extrato-edit-value-row').hidden=somenteData;
+  document.getElementById('extrato-edit-invoice-status-row').hidden=!somenteData;
+  document.getElementById('extrato-edit-invoice-status').value='pago';
   document.getElementById('extrato-edit-regular').hidden=vinculado;
   document.getElementById('extrato-edit-note').textContent=item.faturaMes
-    ?'Pagamento da fatura '+item.faturaMes+': corrija a data e o valor. O vínculo com o cartão permanece.'
+    ?'Pagamento da fatura '+item.faturaMes+(origem==='cartao'?': corrija a data e o valor efetivamente pago. O vínculo com o cartão permanece.':' · '+fmt(item.val)+'. Corrija a data ou desmarque o pagamento. Para ajustar o valor, abra Pagamentos da fatura na aba Cartão.')
     :transferenciaCriptoSemDestino(item)?'Transferência para criptomoedas: corrija data e valor. Este registro só desconta o saldo da conta, sem alterar nenhuma moeda.'
     :item.destId||['investimento','meta'].includes(item.tipo)
       ?'Movimentação vinculada a investimento ou meta: corrija a data e o valor. O destino e o histórico permanecem vinculados.'
@@ -3587,14 +3607,20 @@ function salvarEdicaoExtrato(){
   const item=S.extrato.find(x=>String(x.id)===String(editingExtratoId));
   if(!item){fecharJanela('extrato-editor');return;}
   const data=document.getElementById('extrato-edit-date').value;
-  const campo=document.getElementById('extrato-edit-value').value.trim();
+  const pagamentoFatura=!!item.faturaMes;
+  const somenteData=pagamentoFatura&&(typeof editingExtratoOrigem==='undefined'||editingExtratoOrigem!=='cartao');
+  if(somenteData&&document.getElementById('extrato-edit-invoice-status')?.value==='nao_pago'){
+    void appConfirm('Desmarcar este pagamento? O valor voltará a ficar pendente na fatura.').then(ok=>{
+      if(!ok)return;fecharJanela('extrato-editor');delExt(item.id);appAlert('Pagamento desmarcado. A fatura voltou a ficar pendente.');
+    });return;
+  }
+  const campo=somenteData?String(item.val):document.getElementById('extrato-edit-value').value.trim();
   const numero=Number(campo);
   if(!dataISOValida(data)||!campo||!valorMonetarioValido(numero)||numero<=0){
     appAlert('Informe uma data válida e um valor positivo, com até duas casas decimais.');return;
   }
   const valor=Math.round(numero*100)/100;
   const vinculados=!!item.destId;
-  const pagamentoFatura=!!item.faturaMes;
   const transferenciaCripto=transferenciaCriptoSemDestino(item);
   if(transferenciaCripto&&data>today()){appAlert('Informe a data em que a transferência ocorreu, até hoje.');return;}
   if(vinculados){
@@ -3633,7 +3659,7 @@ function salvarEdicaoExtrato(){
     const total=totalDaFaturaFinanceira(item.cardId,item.faturaMes);
     const outros=S.extrato.filter(x=>String(x.id)!==String(item.id)&&x.tipo==='saida'&&String(x.cardId)===String(item.cardId)&&x.faturaMes===item.faturaMes)
       .reduce((s,x)=>s+Math.round(Number(x.val||0)*100),0);
-    if(Math.round(valor*100)+outros>total||total<=0){
+    if(!somenteData&&(Math.round(valor*100)+outros>total||total<=0)){
       appAlert('O valor corrigido não pode ultrapassar o total da fatura, descontados os outros pagamentos.');return;
     }
   }else if(!vinculados&&!transferenciaCripto){
@@ -4170,6 +4196,20 @@ function separarValoresFatura(parcelas,ano,mes,hoje){
   }
   return {lancado:lancado/100,previsto:previsto/100,total:(lancado+previsto)/100};
 }
+
+function renderPagamentosFaturaCartao(mes){
+  if(!saldoInicialValido(S.saldoInicial))return '';
+  const blocos=S.cartoes.filter(card=>cartaoPassaFiltro(card.id)).map(card=>{
+    const total=totalDaFaturaFinanceira(card.id,mes),pago=pagoNaFaturaFinanceira(card.id,mes),restante=Math.max(0,total-pago);
+    const registros=S.extrato.filter(x=>x.tipo==='saida'&&String(x.cardId)===String(card.id)&&x.faturaMes===mes);
+    if(total<=0&&!registros.length)return '';
+    return `<div class="cc-payment-block"><div class="cc-payment-top"><strong>${escHtml(nomeCartaoResumo(card))}</strong><span>Fatura: ${fmt(total/100)} · Pago: ${fmt(pago/100)} · Restante: ${fmt(restante/100)}</span>${restante>0?`<button class="site-button quiet" type="button" onclick="registrarPagamentoFatura(${Number(card.id)},'${mes}','cartao')">Registrar pagamento</button>`:''}</div>
+      ${registros.map(r=>`<div class="cc-payment-entry"><span>${escHtml(r.data.split('-').reverse().join('/'))} · ${fmt(r.val)}</span><button type="button" class="del" onclick="editarLancamentoExtrato(${Number(r.id)},'cartao')" aria-label="Editar pagamento" title="Corrigir data e valor efetivamente pago">✎</button></div>`).join('')}
+    </div>`;
+  }).filter(Boolean);
+  return blocos.length?`<details class="cc-payment-panel"><summary>Pagamentos da fatura</summary><p class="hint">Confira os valores, registre pagamentos parciais ou corrija um pagamento realizado. Os pagamentos permanecem vinculados ao Extrato.</p>${blocos.join('')}</details>`:'';
+}
+
 function renderCartao(){
   const viewYear=cartaoMes.getFullYear();
   const viewMonth=cartaoMes.getMonth();
@@ -4228,7 +4268,8 @@ function renderCartao(){
   renderResumoCartoes(parcelasTodas.filter(x=>isSameMonthDate(x.data,viewYear,viewMonth)),totalTodosMes);
   const totalMensalidades=mensalidades.reduce((s,r)=>s+Number(r.val||0),0);
   document.getElementById('cc-total-display').textContent=(rows.length||mensalidades.length)?'Total: '+fmt(totalVisivel+totalMensalidades):'';
-  if(!rows.length&&!mensalidades.length){wrap.innerHTML='<div class="empty">Nenhum lançamento no cartão em '+monthLabel+'.</div>';return;}
+  const pagamentosHtml=renderPagamentosFaturaCartao(faturaKey);
+  if(!rows.length&&!mensalidades.length){wrap.innerHTML=pagamentosHtml+'<div class="empty">Nenhum lançamento no cartão em '+monthLabel+'.</div>';return;}
   // Separação somente visual: conserva as compras e todas as parcelas no JSON.
   // O valor da parcela corresponde ao mês da fatura que está sendo visualizado.
   const grupos=[
@@ -4238,7 +4279,7 @@ function renderCartao(){
     ['Recorrentes',rows.filter(r=>r.tipo!=='parcelado'&&!!r.recorrenciaId)],
     ['Parcelamentos',rows.filter(r=>r.tipo==='parcelado')]
   ];
-  wrap.innerHTML='<div class="cc-table-wrap"><table class="cc-launch-table"><thead><tr><th style="width:55px">Data</th><th>Descrição</th><th style="width:102px">Tipo</th><th style="width:53px">Vence</th><th style="width:75px">Parcelas</th><th style="width:110px">Valor</th><th style="width:55px"></th></tr></thead><tbody>'+
+  wrap.innerHTML=pagamentosHtml+'<div class="cc-table-wrap"><table class="cc-launch-table"><thead><tr><th style="width:55px">Data</th><th>Descrição</th><th style="width:102px">Tipo</th><th style="width:53px">Vence</th><th style="width:75px">Parcelas</th><th style="width:110px">Valor</th><th style="width:55px"></th></tr></thead><tbody>'+
     grupos.map(([titulo,itens])=>{
       if(!itens.length)return '';
       const linhas=itens.map(r=>{
@@ -4314,7 +4355,7 @@ function delExt(id){
     if(!item||!mov){appAlert('Não foi possível localizar o histórico vinculado. Nenhum dado foi alterado.');return;}
     if(!removerOperacaoInvestimento(item,mov))return;
   }else S.extrato=S.extrato.filter(x=>String(x.id)!==String(id));
-  saveData();renderInvest();renderMetas();renderExtrato();updateResumo();
+  saveData();renderInvest();renderMetas();if(row.faturaMes)renderCartao();renderExtrato();updateResumo();
 }
 
 async function delInv(id){
@@ -5427,9 +5468,10 @@ function renderExtrato(){
       const vencidoPendente=(pendenteAvulso||pendenteRecorrente)&&r.data<today();
       const venceHoje=(pendenteAvulso||pendenteRecorrente)&&r.data===today();
       const bc=vencidoPendente?'b-vencido':(pendenteAvulso||pendenteRecorrente||r.faturaPendente)?'b-pendente':r.tipo==='saldo_inicial'?'b-pagamento':r.tipo==='entrada'?'b-pagamento':r.tipo==='cartao'?'b-cartao':(r.tipo==='investimento'||r.tipo==='meta')?'badge':'b-compra';
-      const tipoLabel=vencidoPendente?'vencido':venceHoje?'a pagar':r.faturaPendente?'a pagar':(pendenteAvulso||pendenteRecorrente)&&futuro?'previsto':r.previsto||futuro?'previsto':r.tipo==='saldo_inicial'?'saldo':r.tipo==='cartao'?'cartão':r.tipo==='investimento'?'invest.':r.tipo==='meta'?'meta':r.tipo;
+      const pagamentoRegistrado=!!(r.faturaMes&&!r.faturaPendente&&!r.auto&&r.tipo==='saida');
+      const tipoLabel=pagamentoRegistrado?'pago':vencidoPendente?'vencido':venceHoje?'a pagar':r.faturaPendente?'a pagar':(pendenteAvulso||pendenteRecorrente)&&futuro?'previsto':r.previsto||futuro?'previsto':r.tipo==='saldo_inicial'?'saldo':r.tipo==='cartao'?'cartão':r.tipo==='investimento'?'invest.':r.tipo==='meta'?'meta':r.tipo;
       const color=r.tipo==='saldo_inicial'?'#9FE1CB':r.tipo==='entrada'?'#0F6E56':r.tipo==='cartao'?'#A32D2D':(r.tipo==='investimento'||r.tipo==='meta')?'#185FA5':'#A32D2D';
-      const action=r.faturaPendente?`<button class="extrato-pagar" type="button" onclick="registrarPagamentoFatura(${Number(r.cardId)},'${r.faturaMes}')" aria-label="Marcar como pago ${escHtml(r.desc)}"><span class="ext-pay-full">Foi pago</span><span class="ext-pay-short">Pago</span></button>`:pendenteRecorrente?`<button class="extrato-pagar" type="button" onclick="abrirPagamentoRecorrente(${Number(r.recorrenciaId)},'${r.recorrenciaData}')" aria-label="Marcar como pago ${escHtml(r.desc)}"><span class="ext-pay-full">Foi pago</span><span class="ext-pay-short">Pago</span></button>`:pendenteAvulso?`<button class="extrato-pagar" type="button" onclick="abrirPagamentoBoleto(${Number(r.id)})" aria-label="Marcar como pago ${escHtml(r.desc)}"><span class="ext-pay-full">Foi pago</span><span class="ext-pay-short">Pago</span></button> <button class="del extrato-edit-btn" type="button" onclick="editarLancamentoExtrato(${Number(r.id)})" aria-label="Editar lançamento" title="Corrige esta conta antes do pagamento.">✎</button><button class="del" type="button" onclick="delExt(${Number(r.id)})" aria-label="Remover" title="Apaga esta conta a pagar."><i class="ti ti-x" aria-hidden="true"></i></button>`:r.auto?'':`<button class="del extrato-edit-btn" type="button" onclick="editarLancamentoExtrato(${Number(r.id)})" aria-label="Editar lançamento" title="Corrige os dados deste lançamento sem duplicar.">✎</button><button class="del" type="button" onclick="delExt(${Number(r.id)})" aria-label="Remover" title="Apaga este lançamento do extrato."><i class="ti ti-x" aria-hidden="true"></i></button>`;
+      const action=r.faturaPendente?`<button class="extrato-pagar" type="button" onclick="registrarPagamentoFatura(${Number(r.cardId)},'${r.faturaMes}','extrato')" aria-label="Marcar como pago ${escHtml(r.desc)}"><span class="ext-pay-full">Foi pago</span><span class="ext-pay-short">Pago</span></button>`:pendenteRecorrente?`<button class="extrato-pagar" type="button" onclick="abrirPagamentoRecorrente(${Number(r.recorrenciaId)},'${r.recorrenciaData}')" aria-label="Marcar como pago ${escHtml(r.desc)}"><span class="ext-pay-full">Foi pago</span><span class="ext-pay-short">Pago</span></button>`:pendenteAvulso?`<button class="extrato-pagar" type="button" onclick="abrirPagamentoBoleto(${Number(r.id)})" aria-label="Marcar como pago ${escHtml(r.desc)}"><span class="ext-pay-full">Foi pago</span><span class="ext-pay-short">Pago</span></button> <button class="del extrato-edit-btn" type="button" onclick="editarLancamentoExtrato(${Number(r.id)})" aria-label="Editar lançamento" title="Corrige esta conta antes do pagamento.">✎</button><button class="del" type="button" onclick="delExt(${Number(r.id)})" aria-label="Remover" title="Apaga esta conta a pagar."><i class="ti ti-x" aria-hidden="true"></i></button>`:r.auto?'':pagamentoRegistrado?`<button class="del extrato-edit-btn" type="button" onclick="editarLancamentoExtrato(${Number(r.id)})" aria-label="Editar data do pagamento" title="Corrige somente a data e o status deste pagamento.">✎</button><button class="del" type="button" onclick="delExt(${Number(r.id)})" aria-label="Desmarcar pagamento" data-confirm-message="Desmarcar este pagamento? O valor voltará a ficar pendente na fatura." title="Desmarcar pagamento"><i class="ti ti-x" aria-hidden="true"></i></button>`:`<button class="del extrato-edit-btn" type="button" onclick="editarLancamentoExtrato(${Number(r.id)})" aria-label="Editar lançamento" title="Corrige os dados deste lançamento sem duplicar.">✎</button><button class="del" type="button" onclick="delExt(${Number(r.id)})" aria-label="Remover" title="Apaga este lançamento do extrato."><i class="ti ti-x" aria-hidden="true"></i></button>`;
       const categoria=r.subcategoria||r.categoria||'-';
       const detalhe=r.tipo==='meta'&&r.storageNome?`<div style="font-size:11px;color:var(--color-text-secondary)">Guardado em ${escHtml(r.storageNome)}</div>`:r.faturaPendente?`<div style="font-size:11px;color:var(--color-text-secondary)">Pagamento previsto dia ${r.pagamentoPrevistoDia||Number(r.data.slice(8))}${r.vencimentoDia?' · referência da fatura dia '+r.vencimentoDia:''}; ainda não pago.</div>`:(pendenteAvulso||pendenteRecorrente)?`<div style="font-size:11px;color:var(--color-text-secondary)">Vencimento ${r.data.split('-').reverse().join('/')} · aguardando confirmação do pagamento.</div>`:r.tipo==='cartao'?`<div style="font-size:11px;color:var(--color-text-secondary)">Detalhes na aba Cartão.</div>`:'';
       return`<tr class="ext-entry-row"><td class="ext-description-cell"><div class="ext-desc-main">${escHtml(r.desc||'-')}</div><div class="ext-mobile-meta"><span class="ext-mobile-category">${escHtml(categoria)}</span><span class="badge ${bc}">${tipoLabel}</span></div>${detalhe}</td><td class="ext-category-cell">${escHtml(categoria)}</td><td class="ext-status-cell"><span class="badge ${bc}">${tipoLabel}</span></td><td class="ext-value-cell" style="color:${color}">${['saida','cartao','investimento','meta'].includes(r.tipo)?'−':r.tipo==='entrada'?'+':''}${fmt(r.val)}</td><td class="ext-actions-cell">${action}</td></tr>`;
