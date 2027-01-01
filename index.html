@@ -3045,11 +3045,23 @@ function topText(items,emptyText,prefix){
 }
 
 
+// O pagamento da fatura movimenta o caixa, mas não constitui uma compra nova.
+function pagamentoFaturaNoResumo(movimento){
+ return movimento.tipo==='saida'&&(!!movimento.faturaMes||movimento.categoria==='Pagamento de fatura'||movimento.subcategoria==='Pagamento de fatura');
+}
+function montarGastosPorCategoria(extrato,parcelas){
+ const groups=new Map();
+ for(const movimento of extrato){
+   if(movimento.tipo==='saida'&&!pagamentoFaturaNoResumo(movimento))addResumoCategoria(groups,movimento,'saida');
+ }
+ for(const parcela of parcelas)addResumoCategoria(groups,parcela,'saida');
+ return groups;
+}
 function addResumoCategoria(groups,movimento,tipo){
  const tabela=CATEGORIAS[tipo]||{};
  let principal=String(movimento.categoria||'').trim(),sub=String(movimento.subcategoria||'').trim();
- // Pagamento de fatura continua uma saída financeira especial.
- if(principal==='Cartão de crédito'&&sub==='Pagamento de fatura'){principal='Pagamento de fatura';sub='';}
+ // Uma mensalidade é uma despesa real, diferentemente do pagamento da fatura.
+ if(movimento.mensalidadeCartao||(principal==='Cartão de crédito'&&sub==='Mensalidade do cartão')){principal='Impostos e taxas';sub='Mensalidade do cartão';}
  else if(!principal||(!Object.hasOwn(tabela,principal)&&(!sub||sub===principal))){
    const folha=sub||principal,possiveis=Object.entries(tabela).filter(([,opcoes])=>opcoes.includes(folha));
    if(possiveis.length===1){principal=possiveis[0][0];sub=folha;}
@@ -3064,15 +3076,15 @@ function addResumoCategoria(groups,movimento,tipo){
  if(sub)grupo.children.set(sub,(grupo.children.get(sub)||0)+centavos);
  else grupo.semSub+=centavos;
 }
-function renderResumoCategorias(groups,color,emptyText){
- const valid=[...groups.values()].filter(g=>g.centavos>0).sort((a,b)=>b.centavos-a.centavos);
+function renderResumoCategorias(groups,color,emptyText,mostrarCreditos=false){
+ const valid=[...groups.values()].filter(g=>g.centavos>0||(mostrarCreditos&&g.centavos<0)).sort((a,b)=>b.centavos-a.centavos);
  if(!valid.length)return `<div class="empty">${escHtml(emptyText)}</div>`;
  const max=Math.max(...valid.map(g=>g.centavos),1);
  return `<div class="category-list" style="--category-color:${color}">${valid.map(g=>{
    const children=[...g.children.entries()].filter(([,v])=>v!==0).sort((a,b)=>b[1]-a[1]);
    if(children.length&&g.semSub!==0)children.push(['Sem subcategoria',g.semSub]);
    const expandable=children.length>0;
-   const line=`<div class="category-label"><i class="${expandable?'category-chevron':'category-dot'}" aria-hidden="true"></i>${escHtml(g.label)}</div><div class="month-track" aria-hidden="true"><div class="month-fill" style="width:${(g.centavos/max*100).toFixed(4)}%;background:${color}"></div></div><div class="category-value">${fmt(g.centavos/100)}</div>`;
+   const line=`<div class="category-label"><i class="${expandable?'category-chevron':'category-dot'}" aria-hidden="true"></i>${escHtml(g.label)}</div><div class="month-track" aria-hidden="true"><div class="month-fill" style="width:${(Math.max(0,g.centavos)/max*100).toFixed(4)}%;background:${color};${g.centavos<0?'min-width:0':''}"></div></div><div class="category-value">${fmt(g.centavos/100)}</div>`;
    if(!expandable)return `<div class="category-group"><div class="category-summary">${line}</div></div>`;
    return `<details class="category-group"><summary class="category-summary">${line}</summary><div class="category-children">${children.map(([label,value])=>`<div class="category-child"><div class="category-child-name"><i class="category-dot" aria-hidden="true"></i>${escHtml(label)}</div><div class="category-child-value">${fmt(value/100)}</div></div>`).join('')}</div></details>`;
  }).join('')}</div>`;
@@ -6299,12 +6311,16 @@ function updateResumo(){
 
   const bars=document.getElementById('resumo-bars');
   const entradaCat={}, saidaCat={}, cartaoCat={}, investCat={}, metaCat={};
-  const entradaPrincipal=new Map(),saidaPrincipal=new Map();
-  S.extrato.filter(x=>isSameMonthDate(x.data,viewYear,viewMonth)).forEach(x=>{
+  const entradaPrincipal=new Map();
+  const movimentosResumo=S.extrato.filter(x=>isSameMonthDate(x.data,viewYear,viewMonth)&&movimentoNoControleFinanceiro(x));
+  const parcelasResumo=parcelasCartaoFinanceiras().filter(x=>isSameMonthDate(x.data,viewYear,viewMonth));
+  const saidaPrincipal=montarGastosPorCategoria(movimentosResumo,parcelasResumo);
+  const totalGastosCategorias=[...saidaPrincipal.values()].reduce((s,g)=>s+g.centavos,0)/100;
+  movimentosResumo.forEach(x=>{
     if(receitaReal(x)&&movimentoNoControleFinanceiro(x)){addGroup(entradaCat,x.subcategoria||x.categoria||'Entrada',x.val);addResumoCategoria(entradaPrincipal,x,'entrada');}
-    if(x.tipo==='saida'&&movimentoNoControleFinanceiro(x)){addGroup(saidaCat,x.subcategoria||x.categoria||'Saída',x.val);addResumoCategoria(saidaPrincipal,x,'saida');}
+    if(x.tipo==='saida')addGroup(saidaCat,x.subcategoria||x.categoria||'Saída',x.val);
   });
-  parcelasCartaoFinanceiras().filter(x=>isSameMonthDate(x.data,viewYear,viewMonth)).forEach(x=>{
+  parcelasResumo.forEach(x=>{
     addGroup(cartaoCat,x.subcategoria||x.categoria||'Cartão',x.val);
   });
   S.extrato.filter(x=>x.tipo==='investimento'&&movimentoNoControleFinanceiro(x)&&isSameMonthDate(x.data,viewYear,viewMonth)).forEach(x=>addGroup(investCat,x.subcategoria||x.categoria||'Investimento',x.val));
@@ -6315,7 +6331,7 @@ function updateResumo(){
   const cartaoItems=objToItems(cartaoCat,'#BA7517');
   const investItems=objToItems(investCat,'#2378D4');
   const metaItems=objToItems(metaCat,'#1D9E75');
-  const maiorGasto=saidaItems.concat(cartaoItems).filter(x=>x.val>0).sort((a,b)=>b.val-a.val)[0];
+  const maiorGasto=[...saidaPrincipal.values()].map(g=>({label:g.label,val:g.centavos/100})).filter(x=>x.val>0).sort((a,b)=>b.val-a.val)[0];
   updateResumoMascot(entradas,saidas,investido,metas,saldoMes,{topGasto:maiorGasto,monthLabel,cartaoMes:ccMes});
   const resumoGeral=saldoMes>=0?'sobrou':'faltou';
   bars.innerHTML=`
@@ -6323,13 +6339,14 @@ function updateResumo(){
       <div class="chart-head">
         <div>
           <div class="chart-title-line"><button class="chart-toggle" onclick="toggleResumoChart('extrato')" title="Abrir ou fechar o resumo de entradas e saídas por categoria.">${resumoCharts.extrato?'-':'+'}</button><h3>Receitas e gastos por categoria - ${monthLabel}</h3></div>
-          <p>Clique nas categorias para ver as subcategorias.</p>
+          <p>À vista e parcelas do cartão que vencem no mês. Clique para ver as subcategorias.</p>
         </div>
+        ${resumoCharts.extrato?'':`<div class="chart-total" title="Gastos à vista e parcelas do cartão no mês, sem duplicar pagamentos de fatura.">Gastos: ${fmt(totalGastosCategorias)}</div>`}
       </div>
       ${resumoCharts.extrato?`
       <div class="plain-summary category-chart">
         <div class="plain-card"><strong class="category-card-heading"><i class="chart-dot" style="background:#1D9E75" aria-hidden="true"></i>Entradas por categoria</strong><div class="category-hint">Categorias principais</div>${renderResumoCategorias(entradaPrincipal,'#1D9E75','Nenhuma entrada neste mês.')}</div>
-        <div class="plain-card"><strong class="category-card-heading"><i class="chart-dot" style="background:#E24B4A" aria-hidden="true"></i>Gastos por categoria</strong><div class="category-hint">Categorias principais</div>${renderResumoCategorias(saidaPrincipal,'#E24B4A','Nenhum gasto neste mês.')}</div>
+        <div class="plain-card"><strong class="category-card-heading"><i class="chart-dot" style="background:#E24B4A" aria-hidden="true"></i>Gastos por categoria</strong><div class="category-hint">Categorias principais</div>${renderResumoCategorias(saidaPrincipal,'#E24B4A','Nenhum gasto neste mês.',true)}</div>
 
       </div>
       `:''}
