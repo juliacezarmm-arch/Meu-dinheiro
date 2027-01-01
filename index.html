@@ -291,6 +291,10 @@ td:last-child{white-space:normal}
 .chart-head h3{font-size:15px;font-weight:700;margin-bottom:3px}
 .chart-head p{font-size:12px;color:var(--color-text-secondary);line-height:1.3}
 .chart-total{font-size:12px;color:#0b3329;background:#9FE1CB;border-radius:999px;padding:5px 9px;white-space:nowrap;font-weight:700}
+.category-total-pair{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;max-width:48%;flex:0 1 auto}
+.category-total-pair .chart-total{font-variant-numeric:tabular-nums;white-space:nowrap}
+.category-total-pair .category-total-gastos{color:#521b1b;background:#f2a5a5}
+@media(max-width:600px){.category-total-pair{flex-direction:column;align-items:flex-start;justify-content:flex-start;max-width:100%}.category-total-pair .chart-total{white-space:normal;overflow-wrap:anywhere}}
 .chart-toggle{background:#242423;color:#9FE1CB;border:1px solid #3a3934;border-radius:var(--border-radius-md);min-width:32px;height:28px;font-size:16px;font-weight:800;cursor:pointer}
 .chart-toggle:hover{border-color:#9FE1CB}
 .chart-title-line{display:flex;align-items:center;gap:8px}
@@ -6320,6 +6324,7 @@ function updateResumo(){
     if(receitaReal(x)&&movimentoNoControleFinanceiro(x)){addGroup(entradaCat,x.subcategoria||x.categoria||'Entrada',x.val);addResumoCategoria(entradaPrincipal,x,'entrada');}
     if(x.tipo==='saida')addGroup(saidaCat,x.subcategoria||x.categoria||'Saída',x.val);
   });
+  const totalEntradasCategorias=[...entradaPrincipal.values()].reduce((s,g)=>s+g.centavos,0)/100;
   parcelasResumo.forEach(x=>{
     addGroup(cartaoCat,x.subcategoria||x.categoria||'Cartão',x.val);
   });
@@ -6341,7 +6346,7 @@ function updateResumo(){
           <div class="chart-title-line"><button class="chart-toggle" onclick="toggleResumoChart('extrato')" title="Abrir ou fechar o resumo de entradas e saídas por categoria.">${resumoCharts.extrato?'-':'+'}</button><h3>Receitas e gastos por categoria - ${monthLabel}</h3></div>
           <p>À vista e parcelas do cartão que vencem no mês. Clique para ver as subcategorias.</p>
         </div>
-        ${resumoCharts.extrato?'':`<div class="chart-total" title="Gastos à vista e parcelas do cartão no mês, sem duplicar pagamentos de fatura.">Gastos: ${fmt(totalGastosCategorias)}</div>`}
+        ${resumoCharts.extrato?'':`<div class="category-total-pair"><div class="chart-total" title="Entradas do mês incluídas no gráfico.">Entradas: ${fmt(totalEntradasCategorias)}</div><div class="chart-total category-total-gastos" title="Gastos à vista e parcelas do cartão no mês, sem duplicar pagamentos de fatura.">Gastos: ${fmt(totalGastosCategorias)}</div></div>`}
       </div>
       ${resumoCharts.extrato?`
       <div class="plain-summary category-chart">
