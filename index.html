@@ -6315,6 +6315,7 @@ function updateResumo(){
   const movimentosResumo=S.extrato.filter(x=>isSameMonthDate(x.data,viewYear,viewMonth)&&movimentoNoControleFinanceiro(x));
   const parcelasResumo=parcelasCartaoFinanceiras().filter(x=>isSameMonthDate(x.data,viewYear,viewMonth));
   const saidaPrincipal=montarGastosPorCategoria(movimentosResumo,parcelasResumo);
+  const totalGastosCategorias=[...saidaPrincipal.values()].reduce((s,g)=>s+g.centavos,0)/100;
   movimentosResumo.forEach(x=>{
     if(receitaReal(x)&&movimentoNoControleFinanceiro(x)){addGroup(entradaCat,x.subcategoria||x.categoria||'Entrada',x.val);addResumoCategoria(entradaPrincipal,x,'entrada');}
     if(x.tipo==='saida')addGroup(saidaCat,x.subcategoria||x.categoria||'Saída',x.val);
@@ -6340,6 +6341,7 @@ function updateResumo(){
           <div class="chart-title-line"><button class="chart-toggle" onclick="toggleResumoChart('extrato')" title="Abrir ou fechar o resumo de entradas e saídas por categoria.">${resumoCharts.extrato?'-':'+'}</button><h3>Receitas e gastos por categoria - ${monthLabel}</h3></div>
           <p>À vista e parcelas do cartão que vencem no mês. Clique para ver as subcategorias.</p>
         </div>
+        ${resumoCharts.extrato?'':`<div class="chart-total" title="Gastos à vista e parcelas do cartão no mês, sem duplicar pagamentos de fatura.">Gastos: ${fmt(totalGastosCategorias)}</div>`}
       </div>
       ${resumoCharts.extrato?`
       <div class="plain-summary category-chart">
